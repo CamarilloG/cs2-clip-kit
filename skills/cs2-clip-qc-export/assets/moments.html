@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>按事件保存高光</title>
+<style>
+:root{color-scheme:dark;--bg:#101215;--panel:#191c20;--line:#30353c;--fg:#f7f7f8;--muted:#aab0ba;--hot:#ff7947;--light:#ffac86;--ink:#23130c}
+*{box-sizing:border-box}
+body{margin:0;color:var(--fg);font:15px/1.55 "Microsoft YaHei UI","PingFang SC",system-ui,sans-serif;background:radial-gradient(ellipse at 60% -50%,#342b28,transparent 62%),var(--bg);min-height:100vh}
+button,input,a{color:inherit;font:inherit}
+button,a{cursor:pointer;outline-offset:4px;touch-action:manipulation}
+a{text-decoration:none}button{padding:0;background:none;border:0}
+h1,h2,p{margin:0}svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+button:focus-visible,a:focus-visible{outline:2px solid var(--light)}[hidden]{display:none!important}
+main{width:min(1410px,94vw);margin:auto;padding-bottom:27px}
+header,.logo,.lead,.bar,.row,.tabs,.choices,.find,.filters,.actions,.stories button,.menu,footer,.tag{display:flex;align-items:center}
+header,.lead,.row,.bar,.menu,footer{justify-content:space-between;gap:16px}
+header{height:68px;border-bottom:1px solid var(--line);color:#d9dee6}
+header a{font-size:14px}.logo{gap:12px;color:white;font-weight:700;font-size:17px}
+.mark{width:26px;height:21px;background:linear-gradient(90deg,var(--hot) 24%,transparent 24% 38%,var(--hot) 38% 62%,transparent 62% 76%,var(--hot) 76%);transform:skew(-22deg);margin-left:4px}
+.logo span,.side,#context,#count,footer{font-size:13px;font-weight:400;color:var(--muted)}
+.lead{padding:24px 0 18px}.lead h1{font-size:clamp(24px,2.2vw,34px);letter-spacing:.2px}
+.lead h1 span{color:var(--hot)}.lead p{color:var(--muted);font-size:14px;margin-top:5px}
+#totals{display:flex;gap:22px;text-align:center}#totals b{display:block;font:600 23px/1.2 Consolas,monospace;color:white}#totals span{font-size:13px;color:var(--muted)}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,30%);gap:20px;align-items:start}
+.deck,aside{background:var(--panel);border:1px solid var(--line);border-radius:14px;min-width:0;overflow:hidden}
+aside{padding:18px 15px;display:flex;flex-direction:column;align-self:stretch;min-height:0}
+.menu{margin:0 3px 13px}h2{font-size:17px;line-height:1.5;overflow-wrap:anywhere}
+.find{gap:8px;padding:8px 12px;background:#101316;border:1px solid #393f46;border-radius:8px;color:var(--muted)}
+.find:focus-within{border-color:var(--hot)}.find input{border:none;background:none;outline:none;min-width:0;width:100%;font-size:14px;color:white}
+.filters,.choices{flex-wrap:wrap;gap:7px}.filters{padding:12px 1px 14px}
+.filters button,.choices button{padding:6px 12px;border-radius:7px;font-size:13px;color:#d8dce4;background:#23272e;border:1px solid #363b44}
+.filters button[aria-pressed=true],.choices button[aria-pressed=true]{background:#422c23;color:var(--light);border-color:#b8552d}
+.filters button:hover,.choices button:hover{border-color:#ab6647}
+.stories{height:1px;flex:1;overflow:auto;min-height:360px;scrollbar-color:#444950 transparent;scrollbar-width:thin;overscroll-behavior:contain}
+.stories button{width:100%;padding:9px 8px;border:1px solid transparent;border-radius:9px;gap:12px;text-align:left;min-width:0}
+.stories button:hover{background:#23272c}.stories button[aria-current=true]{background:#362621;border-color:#774329}
+.stories img{width:30%;max-width:124px;min-width:72px;aspect-ratio:16/9;object-fit:cover;border-radius:5px;background:#111}
+.stories .txt{flex:1;min-width:0}.stories b,.stories small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stories b{font-size:14px;font-weight:600}.stories small{font-size:12px;color:var(--muted);margin-top:5px}
+.stories button[aria-current=true] b,.accent,.link:hover,header a:hover{color:var(--light)}
+#empty{padding:15px;font-size:14px;color:var(--muted)}#clear{margin-top:13px;color:var(--light);display:block}
+.bar{padding:13px 18px}.bar>div:first-child{min-width:0}#context{margin-top:3px}
+.tabs{gap:3px;padding:4px;border-radius:9px;background:#101214;border:1px solid #30353c;flex-shrink:0}
+.tabs button{padding:7px 13px;color:#b2b9c4;font-size:14px;border-radius:6px}
+.tabs [aria-pressed=true]{background:#453026;color:#ffb18c;font-weight:600}
+.screen{position:relative;background:black}
+video{display:block;width:100%;aspect-ratio:16/9;background:black}
+#notice{font-size:13px;position:absolute;left:12px;top:12px;border-radius:6px;padding:6px 12px;background:rgba(13,15,18,.94);color:#ffd4c1;max-width:90%}
+.under{padding:16px 19px 18px}.tag{gap:8px;color:var(--light);font-size:14px;font-weight:600}
+.tag:before{content:"";display:block;height:8px;width:8px;border-radius:50%;background:var(--hot)}
+#stamp,.mono{font:13px Consolas,monospace;color:#bbc2cb}#stamp{margin-top:0}
+.choices{margin:12px 0}.choices button{display:flex;align-items:center;gap:7px;font-size:14px}
+.choices b{font-size:13px}.choices small{font-size:12px;opacity:.88}
+#names{color:#f1f2f4;font-size:15px;overflow-wrap:anywhere}#range{color:var(--muted);font-size:13px;margin:6px 0 0}
+.actions{margin-top:15px;padding-top:15px;border-top:1px solid var(--line);gap:16px;justify-content:space-between}
+#replay{color:#ffae89;font-size:14px}.actions a{display:flex;align-items:center;gap:9px;background:var(--hot);color:var(--ink);padding:10px 24px;font-weight:650;border-radius:8px;font-size:15px}
+.actions a:hover{background:#ff9063}.actions a[aria-disabled=true],button:disabled{opacity:.52;pointer-events:none}
+#fileInfo{flex:1;font-size:13px;text-align:right;color:var(--muted)}
+footer{margin-top:19px;font-size:13px;align-items:start}footer a{color:var(--light);flex-shrink:0}
+@media(min-width:1450px){.stories b{font-size:16px}.stories small{font-size:13px}.bar{padding:16px 24px}.under{padding:20px 24px}}
+@media(max-width:1100px){.layout{gap:13px;grid-template-columns:minmax(0,1fr) minmax(286px,32%)}.stories button{gap:8px;padding:8px 6px}.stories b{font-size:13px}.stories small{font-size:11px}aside{padding:15px 11px}#fileInfo{display:none}.bar{gap:9px}h2{font-size:16px}.tabs button{padding:6px 9px}#context{font-size:12px}.choices button{padding:6px 9px}.lead{padding:18px 0}}
+@media(max-width:800px){.layout{display:flex;flex-direction:column}.deck{width:100%}aside{padding:16px 13px}.stories{min-height:360px}.stories img{max-width:110px}.stories b{font-size:15px}.stories small{font-size:13px}header{height:57px}.lead h1{font-size:23px}#totals{display:none}.lead p{font-size:13px}.under{padding:13px 15px}.bar{padding:11px 15px}.logo{font-size:15px;gap:9px}.mark{width:20px;height:17px}.actions{margin-top:12px;padding-top:12px}footer{flex-wrap:wrap;gap:9px}}
+@media(max-width:490px){.logo span{display:none}.lead{padding:14px 0}.lead h1{font-size:22px}.tabs{padding:3px}.tabs button{font-size:12px;padding:7px 9px}.row{gap:6px}.choices button{padding:5px 9px;font-size:13px}.actions a{padding:10px 17px;font-size:14px}.actions{gap:8px}#replay,#names{font-size:13px}#range{font-size:12px}header a{font-size:13px}#stamp{font-size:12px}#section{font-size:15px}#context{font-size:11px}.tag{font-size:13px}}
+@media(min-width:801px){.under{display:flex;flex-direction:column}.actions{order:-1;border:0;border-bottom:1px solid var(--line);margin:0 0 14px;padding:0 0 14px}}
+@media(min-width:801px) and (max-height:870px){header{height:54px}.lead{padding:13px 0}.lead h1{font-size:24px}.lead p{margin-top:1px}.bar{padding:9px 16px}.under{padding:12px 16px}.actions{margin-bottom:11px;padding-bottom:11px}.choices{margin:10px 0}main{max-width:1280px}}
+#points[hidden]+div{margin-top:8px}
+</style>
+</head>
+<body>
+<main>
+<header><div class="logo"><i class="mark"></i>高光时刻<span>本地试用</span></div>
+<a id="home" href="../高光技能库.html" hidden>← 返回技能目录</a></header>
+<div class="lead"><div><h1>选一刻，<span>保存高光</span></h1>
+<p id="intro">在右侧挑选一段，按动作切换片段和完整章节。</p></div>
+<div id="totals" aria-label="素材概况"></div></div>
+<div class="layout">
+<section class="deck">
+<div class="bar"><div><h2 id="section"></h2><p id="context"></p></div>
+<div class="tabs" role="group" aria-label="保留范围"><button id="single" aria-pressed="true">这一刻</button><button id="chapter" aria-pressed="false">完整章节</button></div></div>
+<div class="screen"><video id="movie" aria-label="选中片段" playsinline controls preload="auto"></video>
+<div id="notice" role="status" hidden></div></div>
+<div class="under">
+<div class="row"><span class="tag" id="hit"></span><span id="stamp" class="mono"></span></div>
+<div class="choices" id="points" role="group" aria-label="本章击杀位置"></div>
+<div aria-live="polite"><p id="names"></p><p id="range"></p></div>
+<div class="actions"><button id="replay">从动作前重看</button><span id="fileInfo"></span>
+<a id="save" aria-disabled="true"><svg viewBox="0 0 24 24"><path d="M12 4v11m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span>保存这一刻</span></a></div>
+</div>
+</section>
+<aside><div class="menu"><h2>选择片段</h2><span id="count"></span></div>
+<label class="find"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+<input type="search" id="query" placeholder="搜玩家、地图或对手" aria-label="搜玩家、地图或对手"></label>
+<div class="filters" role="group" aria-label="事件筛选"><button id="all" aria-pressed="true">全部片段</button><button id="double" aria-pressed="false">同刻多杀</button></div>
+<div id="empty" hidden>没有匹配的片段，仍可查看当前选择。<button id="clear">清空筛选</button></div>
+<div id="list" class="stories"></div>
+</aside>
+</div>
+<footer><span>本机预制片段 · 预览与保存使用同一份 MP4。切换范围不会更改原片，文件仅保存在本机。</span></footer>
+</main>
+<script id="book" type="application/json">__BOOK__</script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id), v=$("movie");
+const book=JSON.parse($("book").textContent), groups=book.groups,fps=book.fps;
+const every=groups.flatMap(g=>g.points),total=every.reduce((s,p)=>s+p.count,0);
+const chapterOf=p=>groups.find(g=>g.points.includes(p));
+const pad=n=>String(n).padStart(2,"0");
+const secs=n=>(n/fps).toFixed(2)+" 秒";
+const same=p=>p.count>1;
+const badge=p=>p.count===2?"同刻双杀":p.count+" 次同刻击杀";
+const safeName=s=>s.replace(/[\u0000-\u001f<>:"/\\|?*]/g,"_").trim().slice(0,62);
+let active=null,group=null,whole=false,multi=false,pending=null,objectURL=null,revision=0;
+const create=(el,label)=>{const n=document.createElement(el);n.textContent=label;return n};
+const pressed=(id,on)=>$(id).setAttribute("aria-pressed",String(on));
+const target=()=>whole?group:active;
+const warn=text=>{$("notice").textContent=text;$("notice").hidden=!text};
+const busy=()=>{$("save").removeAttribute("href");$("save").setAttribute("aria-disabled","true");$("replay").disabled=true};
+const highlight=()=>{for(const b of $("list").children)b.setAttribute("aria-current",String(b.dataset.id===group.id))};
+function focused(rows,needle){
+ return rows.filter(p=>(!multi||same(p))&&(!needle||
+   [p.player,...p.others,chapterOf(p).title,"第"+chapterOf(p).number+"章",same(p)?badge(p):""]
+   .some(s=>String(s??"").toLowerCase().includes(needle))));
+}
+function filter(selectFirst=false,scrollTo=false){
+ const needle=$("query").value.trim().toLowerCase();
+ const matches=focused(every,needle), index=$("list");
+ pressed("all",!multi);pressed("double",multi);
+ index.replaceChildren();
+ for(const g of groups){
+  const keep=matches.filter(p=>g.points.includes(p));
+  if(!keep.length)continue;
+  const point=keep.includes(active)?active:keep[0];
+  const b=document.createElement("button"),picture=document.createElement("img"),body=create("span","");
+  picture.src=book.posters+g.id+".jpg";picture.alt="";
+  b.dataset.id=g.id;body.className="txt";b.title=g.title;
+  const desc=g.points.reduce((s,p)=>s+p.count,0)+" 次击杀";
+  const marker=keep.find(same);
+  const row=create("small","第 "+pad(g.number)+" 章　"+desc+(marker?" · "+badge(marker):""));
+  if(marker)row.className="accent";
+  body.append(create("b",g.title),row);
+  b.append(picture,body);b.onclick=()=>{
+    choose(point,false);
+    if(innerWidth<=800)document.querySelector(".deck").scrollIntoView({block:"start"});
+  };
+  index.append(b);
+ }
+ $("count").textContent=index.childElementCount+" 段 · "+matches.length+" 处";
+ $("empty").hidden=matches.length>0;
+ if(selectFirst&&matches.length&&!matches.includes(active)){choose(matches[0],false);return}
+ if(group)highlight();
+ if(scrollTo){
+  const current=index.querySelector('[aria-current="true"]');
+  if(current)index.scrollTop+=current.getBoundingClientRect().top-index.getBoundingClientRect().top-16;
+ }
+}
+function describe(){
+ const item=target(), file=book.files[item.id], row=active;
+ const local=row.frame-item.start;
+ const where=group.points.indexOf(row)+1;
+ const n=group.points.reduce((s,p)=>s+p.count,0);
+ $("section").textContent=group.title;
+ $("context").textContent="第 "+pad(group.number)+" 章 · "+n+" 次击杀 · "+group.points.length+" 处";
+ $("hit").textContent=(same(row)?badge(row):"第 "+where+" 处击杀")+" · 片内 "+secs(local);
+ $("stamp").textContent="全片 "+secs(row.frame);
+ $("names").textContent=row.player+"  →  "+row.others.join("  /  ");
+ const reasons=row.limited.map(k=>k==="chapter_start"?"章首":"章尾");
+ let explanation=whole?"完整章节共 "+n+" 次击杀。":"片段含 "+row.kills+" 次击杀。";
+ if(!whole&&row.kills>row.count)explanation="共 "+row.kills+" 次击杀，所选时刻 "+row.count+" 次，相邻动作 "+(row.kills-row.count)+" 次。";
+ if(!whole&&reasons.length)explanation+="受"+reasons.join("和")+"限制，实际前留 "+secs(row.padding[0])+"，后留 "+secs(row.padding[1])+"。";
+ $("range").textContent=secs(file.frames)+" · "+file.frames+" 帧　"+explanation;
+ $("fileInfo").textContent=file.width+" × "+Math.round(file.width*9/16)+" · "+(file.bytes/1e6).toFixed(1)+" MB";
+ $("save").lastElementChild.textContent=whole?"保存完整章节":"保存这一刻";
+ $("save").download="高光_"+pad(group.number)+"_"+safeName(group.title)+"_"+(whole?"整章":"位置"+row.position)+".mp4";
+ pressed("chapter",whole);pressed("single",!whole);
+ $("points").hidden=group.points.length===1;
+ $("points").replaceChildren(...group.points.map((p,i)=>{
+   const b=create("button","");b.dataset.id=p.id;
+   b.setAttribute("aria-pressed",String(p===row));
+   b.title="本章 "+secs(p.frame-group.start)+" · "+p.others.join("、");
+   b.append(create("b",same(p)?badge(p):"第 "+(i+1)+" 处"),create("small","章内 "+secs(p.frame-group.start)));
+   b.onclick=()=>choose(p,whole);
+   return b;
+ }));
+}
+function valid(request){return pending===request&&request.rev===revision}
+function fail(request){
+ if(!valid(request))return;
+ pending=null;busy();warn("片段未通过校验或无法读取。请将页面和媒体目录放在一起，重新点选片段。");
+}
+async function play(){
+ try{await v.play()}catch(e){if(e.name!=="AbortError")warn("点击播放器开始播放。")}
+}
+function updateHash(id){
+ if(location.hash!=="#"+id){try{history.replaceState(null,"","#"+id)}catch{location.hash=id}}
+}
+function choose(p,isFull,retain=false){
+ const old=target();
+ const sec=retain&&old?old.start/fps+(pending?pending.local:v.currentTime):null;
+ const resume=pending?pending.play:!v.paused&&!v.ended;
+ const prev=group;
+ active=p;group=chapterOf(p);whole=isFull;updateHash(p.id);
+ const data=target(), length=(data.stop-data.start)/fps;
+ let local=whole?Math.max(0,(active.frame-data.start)/fps-.85):0;
+ if(sec!==null&&sec>=data.start/fps&&sec<data.stop/fps-.01)local=sec-data.start/fps;
+ if(!whole&&sec!==null&&sec>=data.stop/fps)local=0;
+ if(prev!==group)filter(false,true);else highlight();
+ describe();v.pause();busy();warn("正在读取本地片段…");
+ const request=pending={rev:++revision,id:data.id,local,play:resume,length};
+ v.onloadedmetadata=v.onerror=null;v.removeAttribute("src");v.load();
+ if(objectURL){URL.revokeObjectURL(objectURL);objectURL=null}
+ v.poster=book.posters+data.id+".jpg";delete v.dataset.clip;
+ const link=document.createElement("script");
+ link.src="媒体/"+data.id+".js";link.dataset.revision=String(revision);
+ link.onerror=()=>{link.remove();fail(request)};link.onload=()=>link.remove();
+ document.head.append(link);
+}
+window.receiveClip=async(id,encoded)=>{
+ const request=pending;
+ if(!request||id!==request.id||Number(document.currentScript?.dataset.revision)!==request.rev)return;
+ try{
+   const spec=book.files[id];
+   const bytesString=atob(encoded),data=new Uint8Array(bytesString.length);
+   if(bytesString.length!==spec.bytes)throw new Error("长度不符");
+   for(let i=0;i<bytesString.length;i++)data[i]=bytesString.charCodeAt(i);
+   if(globalThis.crypto?.subtle){
+     const hash=await crypto.subtle.digest("SHA-256",data);
+     if(!valid(request))return;
+     if(Array.from(new Uint8Array(hash)).map(n=>n.toString(16).padStart(2,"0")).join("")!==spec.sha256)throw new Error("文件不一致");
+   }
+   if(!valid(request))return;
+   const url=objectURL=URL.createObjectURL(new Blob([data],{type:"video/mp4"}));
+   v.onerror=()=>{
+     if(request.rev!==revision)return;
+     if(valid(request))fail(request);else{busy();warn("当前浏览器无法解码此片段。")}
+   };
+   v.onloadedmetadata=()=>{
+     if(!valid(request)||v.currentSrc!==url)return;
+     if(Math.abs(v.duration-request.length)>.002||v.videoWidth!==spec.width){fail(request);return}
+     if(request.local>0)v.currentTime=request.local;
+     $("save").href=url;$("save").setAttribute("aria-disabled","false");
+     v.dataset.clip=id;$("replay").disabled=false;warn("");pending=null;
+     if(request.play)play();
+   };
+   v.src=url;
+ }catch{fail(request)}
+};
+function replay(){
+ if(pending)return;
+ v.currentTime=Math.max(0,(active.frame-target().start)/fps-.8);play();
+}
+$("replay").onclick=replay;
+$("chapter").onclick=()=>{if(!whole)choose(active,true,true)};
+$("single").onclick=()=>{if(whole)choose(active,false,true)};
+$("query").oninput=()=>filter(true);
+$("double").onclick=()=>{multi=true;filter(true)};
+$("all").onclick=()=>{multi=false;filter(true)};
+$("clear").onclick=()=>{$("query").value="";multi=false;filter(false,true);$("query").focus()};
+v.addEventListener("playing",()=>warn(""));
+function byHash(){return every.find(p=>"#"+p.id===location.hash)}
+window.addEventListener("hashchange",()=>{
+ const p=byHash();
+ if(p&&p!==active){$("query").value="";multi=false;choose(p,false);filter(false,true)}
+});
+$("trial").hidden=$("home").hidden=!book.library;
+$("double").hidden=!every.some(same);
+document.title=book.title+" · 按事件保存";
+$("intro").textContent=book.title+"　·　按玩家和事件选择，可随时切回完整章节。";
+for(const [n,word] of [[groups.length,"实战片段"],[every.length,"事件位置"],[total,"击杀次数"]]){
+ const label=create("span","");label.append(create("b",n),document.createTextNode(word));$("totals").append(label);
+}
+choose(byHash()||every.find(same)||every[0],false);
+</script>
+</body>
+</html>

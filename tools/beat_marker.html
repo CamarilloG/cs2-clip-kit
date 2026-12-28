@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>音乐打点工具</title>
+<style>
+  :root { --bg:#14161a; --panel:#1d2026; --line:#2c313a; --fg:#e6e8eb; --dim:#8a919c; --acc:#4da3ff; --k1:#ff5a5a; --k2:#43d17a; --k3:#ffc447; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:14px/1.5 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif; }
+  header { padding:12px 16px; border-bottom:1px solid var(--line); display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+  h1 { font-size:16px; margin:0 8px 0 0; }
+  button, select, input[type=number] { background:var(--panel); color:var(--fg); border:1px solid var(--line); border-radius:6px; padding:5px 10px; font:inherit; }
+  button { cursor:pointer; } button:hover { border-color:var(--acc); } button.primary { background:var(--acc); color:#04121f; border-color:var(--acc); font-weight:600; }
+  button:disabled { opacity:.4; cursor:default; }
+  .wrap { padding:12px 16px; }
+  #drop { border:2px dashed var(--line); border-radius:10px; padding:28px; text-align:center; color:var(--dim); }
+  #drop.over { border-color:var(--acc); color:var(--fg); }
+  canvas { display:block; width:100%; background:#0d0f12; border:1px solid var(--line); border-radius:8px; }
+  #wave { height:220px; cursor:crosshair; } #over { height:44px; margin-top:6px; cursor:pointer; }
+  .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin:10px 0; }
+  .time { font:600 20px/1 ui-monospace,Menlo,monospace; min-width:150px; }
+  .hint { color:var(--dim); font-size:12px; }
+  kbd { background:var(--panel); border:1px solid var(--line); border-bottom-width:2px; border-radius:4px; padding:0 5px; font:12px ui-monospace,Menlo,monospace; }
+  table { border-collapse:collapse; width:100%; } th, td { text-align:left; padding:4px 8px; border-bottom:1px solid var(--line); }
+  th { color:var(--dim); font-weight:500; } tr.sel td { background:#24303f; } td.t { font-family:ui-monospace,Menlo,monospace; }
+  .dot { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:6px; vertical-align:middle; }
+  #list { max-height:300px; overflow:auto; border:1px solid var(--line); border-radius:8px; }
+  .cols { display:grid; grid-template-columns: 1fr 320px; gap:16px; } @media (max-width:900px){ .cols{ grid-template-columns:1fr; } }
+  .box { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:10px 12px; }
+  .box h3 { margin:0 0 6px; font-size:13px; color:var(--dim); font-weight:500; }
+  label { display:inline-flex; gap:6px; align-items:center; }
+</style>
+</head>
+<body>
+<header>
+  <h1>音乐打点工具</h1>
+  <input type="file" id="file" accept="audio/*,video/*" hidden>
+  <button id="open">打开音频…</button>
+  <span id="fname" class="hint">还没有打开文件</span>
+  <span style="flex:1"></span>
+  <input type="file" id="imp" accept=".json,application/json" hidden>
+  <button id="reset" hidden>恢复自动打点结果</button>
+  <button id="import" disabled>导入打点…</button>
+  <button id="copy" disabled>复制 JSON</button>
+  <button id="export" class="primary" disabled>导出打点文件</button>
+</header>
+
+<div class="wrap">
+  <div id="drop">把音频文件拖到这里，或点上面的「打开音频」。文件只在本机浏览器里处理，不会上传。</div>
+
+  <div id="main" hidden>
+    <canvas id="wave"></canvas>
+    <canvas id="over"></canvas>
+
+    <div class="row">
+      <button id="play" class="primary">▶ 播放</button>
+      <span class="time" id="time">0:00.000</span>
+      <button id="back">⟲ 退 3 秒</button>
+      <label>速度 <select id="rate"><option>1</option><option>0.75</option><option>0.5</option></select></label>
+      <label>窗口 <select id="win"><option value="6">6 秒</option><option value="12" selected>12 秒</option><option value="24">24 秒</option></select></label>
+      <label><input type="checkbox" id="click" checked> 播到打点处响一声</label>
+      <label><input type="checkbox" id="autosnap" checked> 打点后自动吸附到最近的起音</label>
+      <label id="gridopt" hidden><input type="checkbox" id="showgrid" checked> 显示拍子网格</label>
+      <label title="黄色曲线：每一刻声音突然变大了多少。很响的歌波形是一整块，看这条线找重击"><input type="checkbox" id="showonset" checked> 显示起音曲线</label>
+      <label title="按键通常比声音晚一点；这里填负数会把打下的点往前挪">按键补偿 <input type="number" id="lat" value="-30" step="5" style="width:70px"> ms</label>
+    </div>
+
+    <div class="cols">
+      <div>
+        <div id="list"><table><thead><tr><th>#</th><th>时间</th><th>类别</th><th>来源</th><th>位置</th><th>距上一个</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+        <div class="row">
+          <button id="snapall">全部吸附到最近的起音</button>
+          <button id="clear">清空</button>
+          <span class="hint" id="count"></span>
+        </div>
+      </div>
+      <div class="box">
+        <h3>怎么用</h3>
+        <div><kbd>空格</kbd> 播放 / 暂停</div>
+        <div><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> 在当前位置打点（三种类别，颜色不同）</div>
+        <div><kbd>F</kbd> / <kbd>J</kbd> 同 <kbd>1</kbd>，方便跟着节奏敲</div>
+        <div><kbd>←</kbd> <kbd>→</kbd> 选中的点左右挪 10 毫秒（按住 <kbd>Shift</kbd> 挪 1 毫秒）</div>
+        <div><kbd>Delete</kbd> 删除选中的点；<kbd>Z</kbd> 撤销刚打的点</div>
+        <div><kbd>[</kbd> <kbd>]</kbd> 跳到上一个 / 下一个点</div>
+        <div style="margin-top:6px">在波形上<b>单击</b>跳转；<b>点住一个点拖动</b>可以改位置；<b>双击</b>在该处打点。</div>
+        <div class="hint" style="margin-top:8px">类别怎么用由你定，例如 1 = 必须踩的大点，2 = 可以踩的小点。导出的文件里时间是这首歌里的秒数，交给剪辑脚本的 <code>--marks</code>。打点会自动存在浏览器里，下次打开同名文件还在。</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<audio id="au" preload="auto"></audio>
+
+<!--PRELOAD-->
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const au = $("au"), wave = $("wave"), over = $("over");
+const COLORS = ["", "#ff5a5a", "#43d17a", "#ffc447"];
+const BPS = 500;                       // 波形和起音曲线的分辨率：每秒 500 格（2 毫秒）
+let name = "", dur = 0, mn = null, mx = null, onset = null;
+let marks = [], sel = -1, drag = -1, lastAdded = -1, actx = null, lastT = 0, grid = null;
+const SRC = { auto: "自动", manual: "手动", edited: "自动·已调" };
+function b64(s, T) { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new T(u.buffer); }
+function where(t) {                     // 这个时刻在第几小节第几拍
+  if (!grid) return "";
+  const q = (t - grid.first) / grid.beat - grid.bar, bar = Math.floor(q / 4), pos = q - bar * 4 + 1;
+  return (bar + 1) + " 小节 " + (Math.abs(pos - Math.round(pos)) < 0.08 ? Math.round(pos) : pos.toFixed(2)) + " 拍";
+}
+function initPreload(d) {               // 按歌生成的页面：音频、波形、自动打点结果、拍子网格都已经装在页面里
+  name = d.name; dur = d.duration; grid = d.grid || null;
+  const a = b64(d.mn, Int8Array), b = b64(d.mx, Int8Array), o = b64(d.onset, Uint8Array);
+  mn = new Float32Array(a.length); mx = new Float32Array(a.length); onset = new Float32Array(a.length);
+  for (let i = 0; i < a.length; i++) { mn[i] = a[i] / 127; mx[i] = b[i] / 127; onset[i] = o[i]; }
+  au.src = d.audio;
+  const auto = () => d.marks.map(m => ({ t: m.t, k: m.k || 1, src: "auto" }));
+  marks = []; load(); if (!marks.length) marks = auto();
+  $("fname").textContent = name + "（" + fmt(dur) + "）· 自动找出 " + d.marks.length + " 个点" + (d.note ? "：" + d.note : "");
+  $("drop").hidden = true; $("main").hidden = false; $("open").hidden = true; $("reset").hidden = false; $("gridopt").hidden = !grid;
+  for (const id of ["import", "copy", "export"]) $(id).disabled = false;
+  $("reset").onclick = () => { if (confirm("丢掉你的改动，恢复成自动打点的结果？")) { marks = auto(); sel = -1; save(); renderList(); } };
+  resize(); renderList();
+}
+
+function fmt(t) { const m = Math.floor(t / 60), s = t - m * 60; return m + ":" + s.toFixed(3).padStart(6, "0"); }
+function save() { try { localStorage.setItem("marks:" + name, JSON.stringify(marks)); } catch (e) {} }
+function load() { try { const v = JSON.parse(localStorage.getItem("marks:" + name) || "[]"); if (Array.isArray(v)) marks = v; } catch (e) { marks = []; } }
+
+async function openFile(f) {
+  name = f.name; $("fname").textContent = "正在解码 " + name + " …";
+  au.src = URL.createObjectURL(f);
+  actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+  const buf = await actx.decodeAudioData(await f.arrayBuffer());
+  dur = buf.duration;
+  const n = Math.ceil(dur * BPS), step = buf.sampleRate / BPS, ch = [];
+  for (let c = 0; c < buf.numberOfChannels; c++) ch.push(buf.getChannelData(c));
+  mn = new Float32Array(n); mx = new Float32Array(n); const en = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    let lo = 1, hi = -1, e = 0, a = Math.floor(i * step), b = Math.min(ch[0].length, Math.floor((i + 1) * step));
+    for (let j = a; j < b; j++) { let v = 0; for (const d of ch) v += d[j]; v /= ch.length; if (v < lo) lo = v; if (v > hi) hi = v; e += Math.abs(v); }
+    mn[i] = lo; mx[i] = hi; en[i] = e / Math.max(1, b - a);
+  }
+  // 起音曲线：后面 8 毫秒的平均响度比前面 8 毫秒多出来多少
+  onset = new Float32Array(n);
+  for (let i = 4; i < n - 4; i++) { const d = (en[i] + en[i + 1] + en[i + 2] + en[i + 3]) - (en[i - 1] + en[i - 2] + en[i - 3] + en[i - 4]); onset[i] = d > 0 ? d : 0; }
+  load(); sel = -1;
+  $("fname").textContent = name + "（" + fmt(dur) + "）";
+  $("drop").hidden = true; $("main").hidden = false;
+  for (const id of ["import", "copy", "export"]) $(id).disabled = false;
+  resize(); renderList();
+}
+
+function snapTime(t, range) {          // 在 t 前后 range 秒里找起音最陡的位置
+  if (!onset) return t;
+  const a = Math.max(0, Math.round((t - range) * BPS)), b = Math.min(onset.length - 1, Math.round((t + range) * BPS));
+  let best = -1, bi = -1;
+  for (let i = a; i <= b; i++) if (onset[i] > best) { best = onset[i]; bi = i; }
+  return bi < 0 ? t : bi / BPS;
+}
+function addMark(t, k) {
+  t = Math.max(0, Math.min(dur, t));
+  if ($("autosnap").checked) t = snapTime(t, 0.07);
+  if (marks.some(m => Math.abs(m.t - t) < 0.02)) return;      // 同一处不重复打
+  const m = { t: +t.toFixed(3), k, src: "manual" }; marks.push(m); marks.sort((x, y) => x.t - y.t);
+  sel = lastAdded = marks.indexOf(m); save(); renderList();
+}
+function delMark(i) { if (i < 0 || i >= marks.length) return; marks.splice(i, 1); sel = Math.min(sel, marks.length - 1); lastAdded = -1; save(); renderList(); }
+function tapTime() { return au.currentTime + (au.paused ? 0 : (+$("lat").value || 0) / 1000); }
+
+function renderList() {
+  const tb = $("rows"); tb.innerHTML = "";
+  marks.forEach((m, i) => {
+    const tr = document.createElement("tr"); if (i === sel) tr.className = "sel";
+    tr.innerHTML = `<td>${i + 1}</td><td class="t">${fmt(m.t)}</td><td><span class="dot" style="background:${COLORS[m.k]}"></span>${m.k}</td>` +
+                   `<td>${SRC[m.src] || "手动"}</td><td>${where(m.t)}</td><td class="t">${i ? (m.t - marks[i - 1].t).toFixed(3) + "s" : ""}</td><td><button data-d="${i}">删</button></td>`;
+    tr.onclick = e => { if (e.target.dataset.d !== undefined) { delMark(+e.target.dataset.d); return; } sel = i; au.currentTime = Math.max(0, m.t - 0.6); renderList(); };
+    tb.appendChild(tr);
+  });
+  $("count").textContent = marks.length ? `共 ${marks.length} 个点` : "还没有打点";
+  const s = tb.querySelector("tr.sel"); if (s) s.scrollIntoView({ block: "nearest" });
+}
+
+function resize() { for (const c of [wave, over]) { const r = c.getBoundingClientRect(); c.width = Math.round(r.width * devicePixelRatio); c.height = Math.round(r.height * devicePixelRatio); } }
+function view() { const w = +$("win").value, t = au.currentTime; let a = t - w * 0.35; a = Math.max(0, Math.min(Math.max(0, dur - w), a)); return [a, a + w]; }
+function drawWave(c, a, b, tall) {
+  const g = c.getContext("2d"), W = c.width, H = c.height; g.clearRect(0, 0, W, H);
+  if (!mn) return;
+  g.fillStyle = tall ? "rgba(61,111,165,.8)" : "#3d6fa5";
+  for (let x = 0; x < W; x++) {
+    const i0 = Math.max(0, Math.floor((a + (b - a) * x / W) * BPS)), i1 = Math.min(mn.length, Math.max(i0 + 1, Math.floor((a + (b - a) * (x + 1) / W) * BPS)));
+    let lo = 1, hi = -1; for (let i = i0; i < i1; i++) { if (mn[i] < lo) lo = mn[i]; if (mx[i] > hi) hi = mx[i]; }
+    if (hi < lo) continue;
+    g.fillRect(x, H / 2 - hi * H / 2, 1, Math.max(1, (hi - lo) * H / 2));
+  }
+  if (tall && onset && $("showonset").checked) {      // 起音曲线：画在下半部，开方压缩一下，小的起音也看得见
+    if (!onset.max) { let m = 0; for (let i = 0; i < onset.length; i++) if (onset[i] > m) m = onset[i]; onset.max = m || 1; }
+    g.fillStyle = "rgba(255,196,71,.75)";
+    for (let x = 0; x < W; x++) {
+      const i0 = Math.max(0, Math.floor((a + (b - a) * x / W) * BPS)), i1 = Math.min(onset.length, Math.max(i0 + 1, Math.floor((a + (b - a) * (x + 1) / W) * BPS)));
+      let v = 0; for (let i = i0; i < i1; i++) if (onset[i] > v) v = onset[i];
+      const h = Math.sqrt(v / onset.max) * H * 0.45; if (h > 0.5) g.fillRect(x, H - h, 1, h);
+    }
+  }
+  if (tall && grid && $("showgrid").checked) {
+    g.font = `${10 * devicePixelRatio}px ui-monospace,Menlo,monospace`;
+    for (let q = Math.ceil((a - grid.first) / grid.beat); grid.first + q * grid.beat <= b; q++) {
+      const x = (grid.first + q * grid.beat - a) / (b - a) * W, down = ((q - grid.bar) % 4 + 4) % 4 === 0;
+      g.fillStyle = down ? "rgba(255,255,255,.28)" : "rgba(255,255,255,.09)"; g.fillRect(x, 0, devicePixelRatio, H);
+      if (down) { g.fillStyle = "rgba(255,255,255,.45)"; g.fillText(String((q - grid.bar) / 4 + 1), x + 3 * devicePixelRatio, H - 5 * devicePixelRatio); }
+    }
+  }
+  marks.forEach((m, i) => {
+    if (m.t < a || m.t > b) return;
+    const x = (m.t - a) / (b - a) * W; g.fillStyle = COLORS[m.k];
+    g.fillRect(x - (tall && i === sel ? 2 : 1) * devicePixelRatio / 2, 0, (tall && i === sel ? 3 : 1.5) * devicePixelRatio, H);
+    if (tall) { g.font = `${11 * devicePixelRatio}px ui-monospace,Menlo,monospace`; g.fillText(String(i + 1), x + 4 * devicePixelRatio, 13 * devicePixelRatio); }
+  });
+}
+function frame() {
+  if (mn) {
+    const t = au.currentTime, [a, b] = view();
+    drawWave(wave, a, b, true);
+    let g = wave.getContext("2d"); g.fillStyle = "#fff"; g.fillRect((t - a) / (b - a) * wave.width, 0, devicePixelRatio, wave.height);
+    drawWave(over, 0, dur, false);
+    g = over.getContext("2d"); g.fillStyle = "rgba(255,255,255,.15)"; g.fillRect(a / dur * over.width, 0, (b - a) / dur * over.width, over.height);
+    g.fillStyle = "#fff"; g.fillRect(t / dur * over.width, 0, devicePixelRatio, over.height);
+    $("time").textContent = fmt(t);
+    if (!au.paused && $("click").checked && t > lastT && t - lastT < 0.5) for (const m of marks) if (m.t > lastT && m.t <= t) beep(m.k);
+    lastT = t;
+  }
+  requestAnimationFrame(frame);
+}
+function beep(k) {
+  if (!actx) return; const o = actx.createOscillator(), g = actx.createGain();
+  o.frequency.value = [0, 1800, 1300, 900][k]; g.gain.setValueAtTime(0.5, actx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + 0.06);
+  o.connect(g).connect(actx.destination); o.start(); o.stop(actx.currentTime + 0.07);
+}
+function toggle() { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === "suspended") actx.resume(); au.paused ? au.play() : au.pause(); }
+function xToT(e) { const r = wave.getBoundingClientRect(), [a, b] = view(); return a + (b - a) * (e.clientX - r.left) / r.width; }
+function nearMark(e) { const r = wave.getBoundingClientRect(), [a, b] = view(), tol = (b - a) * 6 / r.width, t = xToT(e); let bi = -1, bd = tol; marks.forEach((m, i) => { const d = Math.abs(m.t - t); if (d < bd) { bd = d; bi = i; } }); return bi; }
+
+wave.addEventListener("mousedown", e => { const i = nearMark(e); if (i >= 0) { sel = drag = i; renderList(); } else { au.currentTime = Math.max(0, Math.min(dur, xToT(e))); } });
+window.addEventListener("mousemove", e => { if (drag >= 0) { marks[drag].t = +Math.max(0, Math.min(dur, xToT(e))).toFixed(3); if (marks[drag].src === "auto") marks[drag].src = "edited"; } });
+window.addEventListener("mouseup", () => { if (drag >= 0) { const m = marks[drag]; marks.sort((x, y) => x.t - y.t); sel = marks.indexOf(m); drag = -1; save(); renderList(); } });
+wave.addEventListener("dblclick", e => addMark(xToT(e), 1));
+over.addEventListener("mousedown", e => { const r = over.getBoundingClientRect(); au.currentTime = dur * (e.clientX - r.left) / r.width; });
+window.addEventListener("resize", resize);
+
+window.addEventListener("keydown", e => {
+  if (!mn || e.target.tagName === "INPUT" || e.target.tagName === "SELECT" || e.metaKey || e.ctrlKey) return;
+  const k = e.key;
+  if (k === " ") { e.preventDefault(); toggle(); }
+  else if (k === "1" || k === "f" || k === "F" || k === "j" || k === "J") addMark(tapTime(), 1);
+  else if (k === "2") addMark(tapTime(), 2);
+  else if (k === "3") addMark(tapTime(), 3);
+  else if (k === "z" || k === "Z") { if (lastAdded >= 0) delMark(lastAdded); }
+  else if (k === "Delete" || k === "Backspace") { e.preventDefault(); delMark(sel); }
+  else if ((k === "ArrowLeft" || k === "ArrowRight") && sel >= 0) {
+    e.preventDefault(); const m = marks[sel]; m.t = +Math.max(0, Math.min(dur, m.t + (k === "ArrowLeft" ? -1 : 1) * (e.shiftKey ? 0.001 : 0.01))).toFixed(3);
+    if (m.src === "auto") m.src = "edited";
+    marks.sort((x, y) => x.t - y.t); sel = marks.indexOf(m); save(); renderList();
+  }
+  else if (k === "[" || k === "]") { const t = au.currentTime; const c = k === "[" ? marks.filter(m => m.t < t - 0.3).pop() : marks.find(m => m.t > t + 0.05); if (c) { sel = marks.indexOf(c); au.currentTime = c.t; renderList(); } }
+});
+
+$("open").onclick = () => $("file").click();
+$("file").onchange = e => e.target.files[0] && openFile(e.target.files[0]);
+const drop = $("drop");
+window.addEventListener("dragover", e => { e.preventDefault(); drop.classList.add("over"); });
+window.addEventListener("dragleave", () => drop.classList.remove("over"));
+window.addEventListener("drop", e => { e.preventDefault(); drop.classList.remove("over"); const f = e.dataTransfer.files[0]; if (f) openFile(f); });
+$("play").onclick = toggle;
+au.onplay = () => $("play").textContent = "⏸ 暂停"; au.onpause = () => $("play").textContent = "▶ 播放";
+$("back").onclick = () => au.currentTime = Math.max(0, au.currentTime - 3);
+$("rate").onchange = e => au.playbackRate = +e.target.value;
+$("snapall").onclick = () => { for (const m of marks) m.t = +snapTime(m.t, 0.07).toFixed(3); marks.sort((x, y) => x.t - y.t); save(); renderList(); };
+$("clear").onclick = () => { if (marks.length && confirm("清空全部 " + marks.length + " 个点？")) { marks = []; sel = -1; save(); renderList(); } };
+function payload() { return JSON.stringify({ file: name, duration: +dur.toFixed(3), marks: marks.map(m => ({ t: m.t, k: m.k, src: m.src || "manual" })) }, null, 1); }
+$("export").onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([payload()], { type: "application/json" })); a.download = name.replace(/\.[^.]+$/, "") + ".marks.json"; a.click(); };
+$("copy").onclick = async () => { try { await navigator.clipboard.writeText(payload()); $("copy").textContent = "已复制"; setTimeout(() => $("copy").textContent = "复制 JSON", 1200); } catch (e) { alert("复制失败，请用「导出打点文件」"); } };
+$("import").onclick = () => $("imp").click();
+$("imp").onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try { const v = JSON.parse(await f.text()), arr = Array.isArray(v) ? v : v.marks;
+        marks = arr.map(x => typeof x === "number" ? { t: x, k: 1 } : { t: +x.t, k: +x.k || 1, src: x.src || "manual" }).filter(m => m.t >= 0 && m.t <= dur).sort((x, y) => x.t - y.t);
+        sel = -1; save(); renderList(); } catch (err) { alert("这个文件读不出打点：" + err.message); }
+  e.target.value = "";
+};
+requestAnimationFrame(frame);
+if (window.PRELOAD) initPreload(window.PRELOAD);
+</script>
+</body>
+</html>

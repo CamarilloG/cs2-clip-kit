@@ -1,0 +1,4 @@
+interface:
+  display_name: "CS2 原色高光与多机位重剪"
+  short_description: "运行本地 Demo 原色高光出片、拆解参考片结构，以及对 echoes 多机位工程建稿和局部换镜重剪"
+  default_prompt: "使用 $cs2-clip-edit 拆出指定章节做局部换镜或调色对照预览，保持原工程与原录不变。"

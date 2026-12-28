@@ -1,0 +1,4 @@
+interface:
+  display_name: "CS2 音乐节拍与卡点快剪"
+  short_description: "分析真实配乐起音与 BPM、生成交互打点页、规划节拍网格并执行独立音乐卡点快剪"
+  default_prompt: "使用 $cs2-clip-beat 分析这段配乐的起音与节拍网格，把同刻多杀合到同一拍并做卡点误差核验。"

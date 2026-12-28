@@ -1,0 +1,4 @@
+interface:
+  display_name: "CS2 HLAE 录制与机位校准"
+  short_description: "设计第一视角与场外多机位、做遮挡预检、执行 Windows 本地 HLAE 录制并校准声画偏移"
+  default_prompt: "使用 $cs2-clip-record 对照当前镜头的同场备选机位，或先预演 HLAE 录制与声画校准计划。"

@@ -1,0 +1,20 @@
+{
+  "pulse": {
+    "label": "节拍快剪",
+    "version": 1,
+    "description": "跟随鼓点切走等待，保留第一视角的连续动作。",
+    "track": "phantom",
+    "lead": 4, "tail": 3.5, "gap": 2.0, "pace": 1.11, "impact_speed": 0.74,
+    "angles": false, "grade": "sun", "transition": "right", "accent": 0.33,
+    "music_db": -8.4, "game_db": -4.0
+  },
+  "cinema": {
+    "label": "电影反拍",
+    "version": 1,
+    "description": "先交代环境，关键动作留在第一视角，条件合适时切到同场反拍。",
+    "track": "spell",
+    "lead": 6, "tail": 4, "gap": 3.4, "pace": 0.96, "impact_speed": 0.58,
+    "angles": true, "grade": "steel", "transition": "push", "accent": 0.24,
+    "music_db": -8.9, "game_db": -4.1
+  }
+}

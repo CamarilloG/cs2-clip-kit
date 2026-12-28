@@ -1,0 +1,4 @@
+interface:
+  display_name: "CS2 成片质检与分段交付"
+  short_description: "执行成片全帧技术验收与抽帧质检、按章节/事件导出独立片段、生成离线回看页与工程归集包"
+  default_prompt: "使用 $cs2-clip-qc-export 对当前成片做抽帧质检，或按指定事件编号导出不跨章的独立片段。"

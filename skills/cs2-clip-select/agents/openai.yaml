@@ -1,0 +1,4 @@
+interface:
+  display_name: "CS2 高光选段与工程定位"
+  short_description: "解析 CS2 Demo、定位已有工程与事件编号，筛选多杀/残局并生成第一视角录制计划"
+  default_prompt: "使用 $cs2-clip-select 盘点当前剪辑工程或扫描本地 Demo，找出高光候选回合与可复用素材。"

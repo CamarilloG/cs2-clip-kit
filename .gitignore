@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.venv-*/
+venv/
+*.egg-info/
+
+# 运行产物与缓存
+outputs/
+work/
+cache/
+tools/audio/
+tools/打点_*.html
+*.log
+
+# 媒体与 Demo（不入库）
+*.dem
+*.mp4
+*.mkv
+*.mov
+*.wav
+*.flac
+*.mp3
+*.m4a
+*.7z
+*.rar
+*.zip
+
+# 系统与编辑器
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

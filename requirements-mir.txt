@@ -1,0 +1,6 @@
+# 可选音乐信息检索（MIR）依赖：仅使用 beat_grid.py / stem_points.py 时需要
+# 建议单独建虚拟环境安装（例如 .venv-mir），避免与基础剪辑环境冲突
+torch>=2.1
+torchaudio>=2.1
+demucs>=4.0
+beat-this>=0.1

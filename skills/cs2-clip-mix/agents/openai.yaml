@@ -1,0 +1,4 @@
+interface:
+  display_name: "CS2 原声与配乐分轨重混"
+  short_description: "基于同版配乐与比赛声分轨做局部电平调整、纯比赛声导出与无损视频流重封装"
+  default_prompt: "使用 $cs2-clip-mix 局部压低指定章节的配乐音量，无损复用原视频流重封装并核验响度。"
